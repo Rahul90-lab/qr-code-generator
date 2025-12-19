@@ -1,8 +1,16 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import html2canvas from 'html2canvas';
+
+interface HistoryItem {
+  id: string;
+  value: string;
+  timestamp: number;
+  colors: { bg: string; fg: string };
+  size: number;
+}
 
 export default function Home() {
   const [url, setUrl] = useState('');
@@ -12,14 +20,63 @@ export default function Home() {
   const [fgColor, setFgColor] = useState('#000000');
   const [size, setSize] = useState(256);
   const [level, setLevel] = useState<'L' | 'M' | 'Q' | 'H'>('H');
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [batchMode, setBatchMode] = useState(false);
+  const [batchUrls, setBatchUrls] = useState('');
+  const [activeTab, setActiveTab] = useState<'basic' | 'batch'>('basic');
   const qrRef = useRef<HTMLDivElement>(null);
+
+  // Load history from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem('qr_history');
+    if (saved) {
+      try {
+        setHistory(JSON.parse(saved));
+      } catch (err) {
+        console.error('Failed to load history:', err);
+      }
+    }
+  }, []);
 
   const generateQR = (e: React.FormEvent) => {
     e.preventDefault();
     if (url.trim()) {
       setQrValue(url);
       setShowQR(true);
+      addToHistory(url);
     }
+  };
+
+  const addToHistory = (value: string) => {
+    const newItem: HistoryItem = {
+      id: Date.now().toString(),
+      value,
+      timestamp: Date.now(),
+      colors: { bg: bgColor, fg: fgColor },
+      size,
+    };
+
+    setHistory((prev) => {
+      const updated = [newItem, ...prev];
+      localStorage.setItem('qr_history', JSON.stringify(updated.slice(0, 20)));
+      return updated.slice(0, 20);
+    });
+  };
+
+  const restoreFromHistory = (item: HistoryItem) => {
+    setUrl(item.value);
+    setBgColor(item.colors.bg);
+    setFgColor(item.colors.fg);
+    setSize(item.size);
+    setQrValue(item.value);
+    setShowQR(true);
+    setShowHistory(false);
+  };
+
+  const clearHistory = () => {
+    setHistory([]);
+    localStorage.removeItem('qr_history');
   };
 
   const downloadQR = async (format: 'png' | 'jpg') => {
@@ -62,240 +119,398 @@ export default function Home() {
     }
   };
 
+  const generateBatchQRs = async () => {
+    const urls = batchUrls
+      .split('\n')
+      .map((u) => u.trim())
+      .filter((u) => u);
+
+    if (urls.length === 0) {
+      alert('Please enter at least one URL');
+      return;
+    }
+
+    alert(`Generating ${urls.length} QR codes. Files will download automatically.`);
+
+    for (const batchUrl of urls) {
+      // Create temporary element
+      const tempDiv = document.createElement('div');
+      tempDiv.style.position = 'absolute';
+      tempDiv.style.left = '-9999px';
+      document.body.appendChild(tempDiv);
+
+      // Use setTimeout to allow rendering
+      await new Promise((resolve) => {
+        setTimeout(async () => {
+          try {
+            const canvas = await html2canvas(tempDiv, {
+              backgroundColor: null,
+              scale: 2,
+            });
+
+            const link = document.createElement('a');
+            link.href = canvas.toDataURL('image/png');
+            link.download = `qr-${batchUrl.replace(/[^a-z0-9]/gi, '_')}-${Date.now()}.png`;
+            link.click();
+          } catch (err) {
+            console.error('Failed to download batch QR:', err);
+          }
+
+          document.body.removeChild(tempDiv);
+          resolve(null);
+        }, 100);
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+  };
+
+  const copyShareLink = () => {
+    const encodedUrl = encodeURIComponent(qrValue);
+    const shareUrl = `${window.location.origin}?qr=${encodedUrl}&bg=${bgColor.slice(1)}&fg=${fgColor.slice(1)}&size=${size}`;
+    navigator.clipboard.writeText(shareUrl);
+    alert('Share link copied to clipboard!');
+  };
+
+  const formatDate = (timestamp: number) => {
+    const date = new Date(timestamp);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-indigo-100 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4">
-            QR Code Generator
+          <h1 className="text-5xl sm:text-6xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-4">
+            QR Code Generator Pro
           </h1>
           <p className="text-xl text-gray-600">
-            Create beautiful, personalized QR codes for your links
+            Create stunning, personalized QR codes with advanced features
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Main Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Panel - Input */}
-          <div className="bg-white rounded-2xl shadow-xl p-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">
-              Create Your QR Code
-            </h2>
-
-            <form onSubmit={generateQR} className="space-y-6">
-              {/* URL Input */}
-              <div>
-                <label htmlFor="url" className="block text-sm font-medium text-gray-700 mb-2">
-                  URL or Text
-                </label>
-                <input
-                  id="url"
-                  type="text"
-                  placeholder="https://example.com"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition"
-                />
-              </div>
-
-              {/* QR Code Customization */}
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                  Customization
-                </h3>
-
-                {/* Colors */}
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label htmlFor="bgColor" className="block text-sm font-medium text-gray-700 mb-2">
-                      Background Color
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        id="bgColor"
-                        type="color"
-                        value={bgColor}
-                        onChange={(e) => setBgColor(e.target.value)}
-                        className="h-10 w-16 border-2 border-gray-300 rounded cursor-pointer"
-                      />
-                      <input
-                        type="text"
-                        value={bgColor}
-                        onChange={(e) => setBgColor(e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-300 rounded text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="fgColor" className="block text-sm font-medium text-gray-700 mb-2">
-                      QR Code Color
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        id="fgColor"
-                        type="color"
-                        value={fgColor}
-                        onChange={(e) => setFgColor(e.target.value)}
-                        className="h-10 w-16 border-2 border-gray-300 rounded cursor-pointer"
-                      />
-                      <input
-                        type="text"
-                        value={fgColor}
-                        onChange={(e) => setFgColor(e.target.value)}
-                        className="flex-1 px-3 py-2 border border-gray-300 rounded text-sm"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Size */}
-                <div className="mb-4">
-                  <label htmlFor="size" className="block text-sm font-medium text-gray-700 mb-2">
-                    Size: {size}px
-                  </label>
-                  <input
-                    id="size"
-                    type="range"
-                    min="128"
-                    max="512"
-                    step="32"
-                    value={size}
-                    onChange={(e) => setSize(parseInt(e.target.value))}
-                    className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer"
-                  />
-                </div>
-
-                {/* Error Correction Level */}
-                <div>
-                  <label htmlFor="level" className="block text-sm font-medium text-gray-700 mb-2">
-                    Error Correction Level
-                  </label>
-                  <select
-                    id="level"
-                    value={level}
-                    onChange={(e) => setLevel(e.target.value as 'L' | 'M' | 'Q' | 'H')}
-                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500"
-                  >
-                    <option value="L">Low (7%)</option>
-                    <option value="M">Medium (15%)</option>
-                    <option value="Q">Quartile (25%)</option>
-                    <option value="H">High (30%)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Generate Button */}
-              <button
-                type="submit"
-                className="w-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-bold py-3 rounded-lg hover:from-indigo-700 hover:to-blue-700 transition duration-200 transform hover:scale-105"
-              >
-                Generate QR Code
-              </button>
-            </form>
-          </div>
-
-          {/* Right Panel - Preview & Download */}
-          <div className="bg-white rounded-2xl shadow-xl p-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">
-              QR Code Preview
-            </h2>
-
-            {showQR && qrValue ? (
-              <div className="space-y-6">
-                {/* QR Code Display */}
-                <div
-                  ref={qrRef}
-                  className="flex justify-center items-center p-8 bg-gray-50 rounded-lg border-2 border-gray-200"
-                >
-                  <QRCodeCanvas
-                    value={qrValue}
-                    size={size}
-                    bgColor={bgColor}
-                    fgColor={fgColor}
-                    level={level}
-                    includeMargin={true}
-                  />
-                </div>
-
-                {/* QR Code Info */}
-                <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
-                  <p className="text-sm text-gray-600">
-                    <span className="font-semibold">Content:</span> {qrValue}
-                  </p>
-                </div>
-
-                {/* Download Buttons */}
-                <div className="space-y-3">
-                  <button
-                    onClick={() => downloadQR('png')}
-                    className="w-full bg-green-600 text-white font-semibold py-2 rounded-lg hover:bg-green-700 transition duration-200 flex items-center justify-center gap-2"
-                  >
-                    ⬇️ Download as PNG
-                  </button>
-                  <button
-                    onClick={() => downloadQR('jpg')}
-                    className="w-full bg-green-600 text-white font-semibold py-2 rounded-lg hover:bg-green-700 transition duration-200 flex items-center justify-center gap-2"
-                  >
-                    ⬇️ Download as JPG
-                  </button>
-                  <button
-                    onClick={copyToClipboard}
-                    className="w-full bg-purple-600 text-white font-semibold py-2 rounded-lg hover:bg-purple-700 transition duration-200 flex items-center justify-center gap-2"
-                  >
-                    📋 Copy to Clipboard
-                  </button>
-                </div>
-
-                {/* Generate New */}
+          <div className="lg:col-span-1 space-y-8">
+            {/* Tabs */}
+            <div className="bg-white rounded-2xl shadow-xl p-6">
+              <div className="flex gap-2 mb-6 border-b-2 border-gray-200">
                 <button
-                  onClick={() => setShowQR(false)}
-                  className="w-full bg-gray-300 text-gray-800 font-semibold py-2 rounded-lg hover:bg-gray-400 transition duration-200"
+                  onClick={() => setActiveTab('basic')}
+                  className={`pb-3 px-4 font-semibold transition ${
+                    activeTab === 'basic'
+                      ? 'text-indigo-600 border-b-2 border-indigo-600 -mb-2'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
                 >
-                  Generate Another
+                  ✨ Basic
+                </button>
+                <button
+                  onClick={() => setActiveTab('batch')}
+                  className={`pb-3 px-4 font-semibold transition ${
+                    activeTab === 'batch'
+                      ? 'text-indigo-600 border-b-2 border-indigo-600 -mb-2'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  📦 Batch
                 </button>
               </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-96 text-center">
-                <div className="text-6xl mb-4">📱</div>
-                <p className="text-gray-500 text-lg">
-                  Enter a URL and click "Generate QR Code" to see your preview here
-                </p>
+
+              {/* Basic Mode */}
+              {activeTab === 'basic' && (
+                <form onSubmit={generateQR} className="space-y-6">
+                  <div>
+                    <label htmlFor="url" className="block text-sm font-medium text-gray-700 mb-2">
+                      URL or Text
+                    </label>
+                    <input
+                      id="url"
+                      type="text"
+                      placeholder="https://example.com"
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition"
+                    />
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">🎨 Customization</h3>
+
+                    {/* Colors */}
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div>
+                        <label htmlFor="bgColor" className="block text-sm font-medium text-gray-700 mb-2">
+                          Background
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            id="bgColor"
+                            type="color"
+                            value={bgColor}
+                            onChange={(e) => setBgColor(e.target.value)}
+                            className="h-10 w-14 border-2 border-gray-300 rounded cursor-pointer"
+                          />
+                          <input
+                            type="text"
+                            value={bgColor}
+                            onChange={(e) => setBgColor(e.target.value)}
+                            className="flex-1 px-2 py-2 border border-gray-300 rounded text-sm font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="fgColor" className="block text-sm font-medium text-gray-700 mb-2">
+                          QR Code
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            id="fgColor"
+                            type="color"
+                            value={fgColor}
+                            onChange={(e) => setFgColor(e.target.value)}
+                            className="h-10 w-14 border-2 border-gray-300 rounded cursor-pointer"
+                          />
+                          <input
+                            type="text"
+                            value={fgColor}
+                            onChange={(e) => setFgColor(e.target.value)}
+                            className="flex-1 px-2 py-2 border border-gray-300 rounded text-sm font-mono"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Size */}
+                    <div className="mb-4">
+                      <label htmlFor="size" className="block text-sm font-medium text-gray-700 mb-2">
+                        Size: {size}px
+                      </label>
+                      <input
+                        id="size"
+                        type="range"
+                        min="128"
+                        max="512"
+                        step="32"
+                        value={size}
+                        onChange={(e) => setSize(parseInt(e.target.value))}
+                        className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Error Correction */}
+                    <div>
+                      <label htmlFor="level" className="block text-sm font-medium text-gray-700 mb-2">
+                        Error Correction
+                      </label>
+                      <select
+                        id="level"
+                        value={level}
+                        onChange={(e) => setLevel(e.target.value as 'L' | 'M' | 'Q' | 'H')}
+                        className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500"
+                      >
+                        <option value="L">Low (7%)</option>
+                        <option value="M">Medium (15%)</option>
+                        <option value="Q">Quartile (25%)</option>
+                        <option value="H">High (30%)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold py-3 rounded-lg hover:from-indigo-700 hover:to-purple-700 transition duration-200 transform hover:scale-105 shadow-lg"
+                  >
+                    Generate QR Code
+                  </button>
+                </form>
+              )}
+
+              {/* Batch Mode */}
+              {activeTab === 'batch' && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    generateBatchQRs();
+                  }}
+                  className="space-y-4"
+                >
+                  <div>
+                    <label htmlFor="batchUrls" className="block text-sm font-medium text-gray-700 mb-2">
+                      URLs (one per line)
+                    </label>
+                    <textarea
+                      id="batchUrls"
+                      value={batchUrls}
+                      onChange={(e) => setBatchUrls(e.target.value)}
+                      placeholder="https://example.com&#10;https://another.com&#10;https://third.com"
+                      rows={6}
+                      className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 font-mono text-sm"
+                    />
+                  </div>
+                  <p className="text-sm text-gray-600">
+                    📝 Enter multiple URLs (one per line) to generate QR codes in batch
+                  </p>
+                  <button
+                    type="submit"
+                    className="w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white font-bold py-3 rounded-lg hover:from-green-700 hover:to-emerald-700 transition duration-200 shadow-lg"
+                  >
+                    Generate {batchUrls.split('\n').filter((u) => u.trim()).length} QR Codes
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* History */}
+            {history.length > 0 && (
+              <div className="bg-white rounded-2xl shadow-xl p-6">
+                <div className="flex justify-between items-center mb-4">
+                  <h3 className="text-lg font-semibold text-gray-900">📋 Recent QR Codes</h3>
+                  <button
+                    onClick={() => setShowHistory(!showHistory)}
+                    className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"
+                  >
+                    {showHistory ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+
+                {showHistory && (
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {history.map((item) => (
+                      <button
+                        key={item.id}
+                        onClick={() => restoreFromHistory(item)}
+                        className="w-full text-left p-3 bg-gray-50 hover:bg-indigo-50 rounded-lg transition border border-gray-200 hover:border-indigo-300"
+                      >
+                        <p className="text-sm font-mono text-gray-800 truncate">{item.value}</p>
+                        <p className="text-xs text-gray-500">{formatDate(item.timestamp)}</p>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {showHistory && (
+                  <button
+                    onClick={clearHistory}
+                    className="w-full mt-4 px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition font-medium text-sm"
+                  >
+                    Clear History
+                  </button>
+                )}
               </div>
             )}
           </div>
-        </div>
 
-        {/* Features */}
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <div className="text-3xl mb-3">🎨</div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">
-              Customize Colors
-            </h3>
-            <p className="text-gray-600">
-              Choose custom foreground and background colors to match your brand
-            </p>
-          </div>
+          {/* Right Panel - Preview */}
+          <div className="lg:col-span-2 space-y-8">
+            {/* Preview Card */}
+            <div className="bg-white rounded-2xl shadow-xl p-12">
+              <h2 className="text-2xl font-bold text-gray-900 mb-8 text-center">👀 QR Preview</h2>
 
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <div className="text-3xl mb-3">📏</div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">
-              Adjust Size
-            </h3>
-            <p className="text-gray-600">
-              Scale your QR code from 128px to 512px for any use case
-            </p>
-          </div>
+              {showQR && qrValue ? (
+                <div className="space-y-8">
+                  {/* QR Code Display */}
+                  <div className="flex justify-center">
+                    <div
+                      ref={qrRef}
+                      className="flex justify-center items-center p-8 bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl border-2 border-gray-200 shadow-inner"
+                    >
+                      <QRCodeCanvas
+                        value={qrValue}
+                        size={size}
+                        bgColor={bgColor}
+                        fgColor={fgColor}
+                        level={level}
+                        includeMargin={true}
+                      />
+                    </div>
+                  </div>
 
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <div className="text-3xl mb-3">⬇️</div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">
-              Download & Share
-            </h3>
-            <p className="text-gray-600">
-              Export as PNG or JPG, or copy directly to your clipboard
-            </p>
+                  {/* QR Info */}
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-l-4 border-blue-500 p-6 rounded-lg">
+                    <p className="text-sm text-gray-700">
+                      <span className="font-semibold block text-gray-900 mb-2">Content:</span>
+                      <code className="bg-white px-3 py-2 rounded block overflow-auto text-xs text-indigo-600">
+                        {qrValue}
+                      </code>
+                    </p>
+                  </div>
+
+                  {/* Download & Share Buttons */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <button
+                      onClick={() => downloadQR('png')}
+                      className="bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                    >
+                      ⬇️ Download PNG
+                    </button>
+                    <button
+                      onClick={() => downloadQR('jpg')}
+                      className="bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                    >
+                      ⬇️ Download JPG
+                    </button>
+                    <button
+                      onClick={copyToClipboard}
+                      className="bg-purple-600 text-white font-semibold py-3 rounded-lg hover:bg-purple-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                    >
+                      📋 Copy Image
+                    </button>
+                    <button
+                      onClick={copyShareLink}
+                      className="bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                    >
+                      🔗 Share Link
+                    </button>
+                  </div>
+
+                  {/* Generate Another */}
+                  <button
+                    onClick={() => setShowQR(false)}
+                    className="w-full bg-gray-300 text-gray-800 font-semibold py-2 rounded-lg hover:bg-gray-400 transition"
+                  >
+                    Generate Another
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                  <div className="text-7xl mb-6 animate-bounce">📱</div>
+                  <p className="text-gray-600 text-lg max-w-sm">
+                    Enter a URL and click "Generate QR Code" to see your personalized QR code here
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Features Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
+                <div className="text-4xl mb-3">🎨</div>
+                <h3 className="text-lg font-bold text-gray-900 mb-2">Custom Colors</h3>
+                <p className="text-gray-600 text-sm">
+                  Personalize with unlimited color combinations for brand consistency
+                </p>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
+                <div className="text-4xl mb-3">📦</div>
+                <h3 className="text-lg font-bold text-gray-900 mb-2">Batch Mode</h3>
+                <p className="text-gray-600 text-sm">
+                  Generate multiple QR codes at once from a list of URLs
+                </p>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
+                <div className="text-4xl mb-3">📋</div>
+                <h3 className="text-lg font-bold text-gray-900 mb-2">History</h3>
+                <p className="text-gray-600 text-sm">
+                  Access your recently generated QR codes instantly
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
