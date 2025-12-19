@@ -183,20 +183,12 @@ export default function Home() {
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
-          <div className="flex justify-center items-center gap-4 mb-6">
-            <h1 className="text-5xl sm:text-6xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-              QR Code Generator Pro
-            </h1>
-          </div>
-          <p className="text-xl text-gray-600 mb-4">
-            Create stunning, personalized QR codes with advanced features
+          <h1 className="text-5xl sm:text-6xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-4">
+            QR Code Generator Pro
+          </h1>
+          <p className="text-xl text-gray-600">
+            Create stunning, personalized QR codes instantly
           </p>
-          <a
-            href="/roadmap"
-            className="inline-block text-sm text-indigo-600 hover:text-indigo-700 font-medium underline"
-          >
-            View feature roadmap →
-          </a>
         </div>
 
         {/* Main Grid */}
@@ -343,20 +335,36 @@ export default function Home() {
 
                     {/* Error Correction */}
                     <div>
-                      <label htmlFor="level" className="block text-sm font-medium text-gray-700 mb-2">
-                        Error Correction
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Error Correction Level
                       </label>
-                      <select
-                        id="level"
-                        value={level}
-                        onChange={(e) => setLevel(e.target.value as 'L' | 'M' | 'Q' | 'H')}
-                        className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500"
-                      >
-                        <option value="L">Low (7%)</option>
-                        <option value="M">Medium (15%)</option>
-                        <option value="Q">Quartile (25%)</option>
-                        <option value="H">High (30%)</option>
-                      </select>
+                      <div className="grid grid-cols-4 gap-2">
+                        {(['L', 'M', 'Q', 'H'] as const).map((lvl) => {
+                          const labels = { L: '7%', M: '15%', Q: '25%', H: '30%' };
+                          const descriptions = {
+                            L: 'Low',
+                            M: 'Medium',
+                            Q: 'Quartile',
+                            H: 'High',
+                          };
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => setLevel(lvl)}
+                              className={`py-2 px-3 rounded-lg font-medium transition ${
+                                level === lvl
+                                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg'
+                                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                              }`}
+                              title={descriptions[lvl]}
+                            >
+                              <div className="text-sm font-bold">{lvl}</div>
+                              <div className="text-xs">{labels[lvl]}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
 
@@ -526,29 +534,53 @@ export default function Home() {
             </div>
 
             {/* Features Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
-                <div className="text-4xl mb-3">🎨</div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">Custom Colors</h3>
-                <p className="text-gray-600 text-sm">
-                  Personalize with unlimited color combinations for brand consistency
-                </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
+                <div className="text-3xl mb-2">🎨</div>
+                <h3 className="font-bold text-gray-900 mb-1">8 Presets</h3>
+                <p className="text-gray-600 text-xs">Color combinations</p>
               </div>
 
-              <div className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
-                <div className="text-4xl mb-3">📦</div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">Batch Mode</h3>
-                <p className="text-gray-600 text-sm">
-                  Generate multiple QR codes at once from a list of URLs
-                </p>
+              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
+                <div className="text-3xl mb-2">📏</div>
+                <h3 className="font-bold text-gray-900 mb-1">Flexible Size</h3>
+                <p className="text-gray-600 text-xs">128px to 512px</p>
               </div>
 
-              <div className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
-                <div className="text-4xl mb-3">📋</div>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">History</h3>
-                <p className="text-gray-600 text-sm">
-                  Access your recently generated QR codes instantly
-                </p>
+              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
+                <div className="text-3xl mb-2">📦</div>
+                <h3 className="font-bold text-gray-900 mb-1">Batch Mode</h3>
+                <p className="text-gray-600 text-xs">Multiple at once</p>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
+                <div className="text-3xl mb-2">📋</div>
+                <h3 className="font-bold text-gray-900 mb-1">History</h3>
+                <p className="text-gray-600 text-xs">Last 20 codes</p>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
+                <div className="text-3xl mb-2">⬇️</div>
+                <h3 className="font-bold text-gray-900 mb-1">Export</h3>
+                <p className="text-gray-600 text-xs">PNG & JPG</p>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
+                <div className="text-3xl mb-2">🔗</div>
+                <h3 className="font-bold text-gray-900 mb-1">Share</h3>
+                <p className="text-gray-600 text-xs">Via URL link</p>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
+                <div className="text-3xl mb-2">🛡️</div>
+                <h3 className="font-bold text-gray-900 mb-1">4 Levels</h3>
+                <p className="text-gray-600 text-xs">Error correction</p>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
+                <div className="text-3xl mb-2">📱</div>
+                <h3 className="font-bold text-gray-900 mb-1">Responsive</h3>
+                <p className="text-gray-600 text-xs">All devices</p>
               </div>
             </div>
           </div>
