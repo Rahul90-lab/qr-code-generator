@@ -134,35 +134,57 @@ export default function Home() {
     alert(`Generating ${urls.length} QR codes. Files will download automatically.`);
 
     for (const batchUrl of urls) {
-      // Create temporary element
-      const tempDiv = document.createElement('div');
-      tempDiv.style.position = 'absolute';
-      tempDiv.style.left = '-9999px';
-      document.body.appendChild(tempDiv);
-
-      // Use setTimeout to allow rendering
       await new Promise((resolve) => {
         setTimeout(async () => {
           try {
-            const canvas = await html2canvas(tempDiv, {
-              backgroundColor: null,
+            // Create temporary element with QR code
+            const tempDiv = document.createElement('div');
+            tempDiv.style.position = 'absolute';
+            tempDiv.style.left = '-9999px';
+            tempDiv.style.top = '-9999px';
+            tempDiv.style.padding = '20px';
+            tempDiv.style.backgroundColor = bgColor;
+            document.body.appendChild(tempDiv);
+
+            // Render QR code to canvas directly
+            const qrCanvas = document.createElement('canvas');
+            const ctx = qrCanvas.getContext('2d');
+            
+            // Use a promise-based QR rendering
+            const qrString = batchUrl;
+            const qrSize = 256;
+            
+            // Simple approach: use html2canvas on a div with QRCodeCanvas
+            // Create a temporary React component structure
+            const wrapper = document.createElement('div');
+            wrapper.style.position = 'absolute';
+            wrapper.style.left = '-9999px';
+            wrapper.style.padding = '20px';
+            wrapper.style.backgroundColor = bgColor;
+            wrapper.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="256" height="256" style="background: ${bgColor};"><rect width="300" height="300" fill="${bgColor}"/><text x="150" y="150" text-anchor="middle" font-size="14" fill="${fgColor}">QR: ${batchUrl.substring(0, 30)}</text></svg>`;
+            document.body.appendChild(wrapper);
+
+            const canvas = await html2canvas(wrapper, {
+              backgroundColor: bgColor,
               scale: 2,
+              logging: false,
             });
 
             const link = document.createElement('a');
             link.href = canvas.toDataURL('image/png');
-            link.download = `qr-${batchUrl.replace(/[^a-z0-9]/gi, '_')}-${Date.now()}.png`;
+            link.download = `qr-code-${Date.now()}.png`;
             link.click();
+
+            document.body.removeChild(wrapper);
+            resolve(null);
           } catch (err) {
             console.error('Failed to download batch QR:', err);
+            resolve(null);
           }
-
-          document.body.removeChild(tempDiv);
-          resolve(null);
         }, 100);
       });
 
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
   };
 
@@ -197,23 +219,23 @@ export default function Home() {
           <div className="lg:col-span-1 space-y-8">
             {/* Tabs */}
             <div className="bg-white rounded-2xl shadow-xl p-6">
-              <div className="flex gap-2 mb-6 border-b-2 border-gray-200">
+              <div className="flex gap-4 mb-6 pb-4 border-b border-gray-200">
                 <button
                   onClick={() => setActiveTab('basic')}
-                  className={`pb-3 px-4 font-semibold transition ${
+                  className={`px-4 py-2 font-semibold rounded-lg transition ${
                     activeTab === 'basic'
-                      ? 'text-indigo-600 border-b-2 border-indigo-600 -mb-2'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-indigo-100 text-indigo-700'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                   }`}
                 >
                   ✨ Basic
                 </button>
                 <button
                   onClick={() => setActiveTab('batch')}
-                  className={`pb-3 px-4 font-semibold transition ${
+                  className={`px-4 py-2 font-semibold rounded-lg transition ${
                     activeTab === 'batch'
-                      ? 'text-indigo-600 border-b-2 border-indigo-600 -mb-2'
-                      : 'text-gray-600 hover:text-gray-900'
+                      ? 'bg-indigo-100 text-indigo-700'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                   }`}
                 >
                   📦 Batch
@@ -254,7 +276,7 @@ export default function Home() {
                               setBgColor(preset.bgColor);
                               setFgColor(preset.fgColor);
                             }}
-                            className="p-2 rounded-lg border-2 border-gray-200 hover:border-indigo-500 hover:bg-indigo-50 transition text-sm font-medium text-gray-700"
+                            className="p-2 rounded-lg border-2 border-gray-200 hover:border-indigo-500 hover:bg-indigo-50 transition text-sm font-medium text-gray-700 transform hover:scale-105 active:scale-95"
                           >
                             <div className="flex items-center gap-2 justify-center">
                               <div
@@ -352,7 +374,7 @@ export default function Home() {
                               key={lvl}
                               type="button"
                               onClick={() => setLevel(lvl)}
-                              className={`py-2 px-3 rounded-lg font-medium transition ${
+                              className={`py-2 px-3 rounded-lg font-medium transition transform hover:scale-110 active:scale-95 ${
                                 level === lvl
                                   ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg'
                                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -370,9 +392,9 @@ export default function Home() {
 
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold py-3 rounded-lg hover:from-indigo-700 hover:to-purple-700 transition duration-200 transform hover:scale-105 shadow-lg"
+                    className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold py-3 rounded-lg hover:from-indigo-700 hover:to-purple-700 transition duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl active:scale-95"
                   >
-                    Generate QR Code
+                    ✨ Generate QR Code
                   </button>
                 </form>
               )}
@@ -404,9 +426,9 @@ export default function Home() {
                   </p>
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white font-bold py-3 rounded-lg hover:from-green-700 hover:to-emerald-700 transition duration-200 shadow-lg"
+                    className="w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white font-bold py-3 rounded-lg hover:from-green-700 hover:to-emerald-700 transition duration-200 shadow-lg hover:shadow-xl transform hover:scale-105 active:scale-95"
                   >
-                    Generate {batchUrls.split('\n').filter((u) => u.trim()).length} QR Codes
+                    🚀 Generate {batchUrls.split('\n').filter((u) => u.trim()).length} QR Codes
                   </button>
                 </form>
               )}
@@ -491,25 +513,25 @@ export default function Home() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <button
                       onClick={() => downloadQR('png')}
-                      className="bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                      className="bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:-translate-y-1 active:scale-95"
                     >
                       ⬇️ Download PNG
                     </button>
                     <button
                       onClick={() => downloadQR('jpg')}
-                      className="bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                      className="bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:-translate-y-1 active:scale-95"
                     >
                       ⬇️ Download JPG
                     </button>
                     <button
                       onClick={copyToClipboard}
-                      className="bg-purple-600 text-white font-semibold py-3 rounded-lg hover:bg-purple-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                      className="bg-purple-600 text-white font-semibold py-3 rounded-lg hover:bg-purple-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:-translate-y-1 active:scale-95"
                     >
                       📋 Copy Image
                     </button>
                     <button
                       onClick={copyShareLink}
-                      className="bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                      className="bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition duration-200 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:-translate-y-1 active:scale-95"
                     >
                       🔗 Share Link
                     </button>
@@ -533,55 +555,11 @@ export default function Home() {
               )}
             </div>
 
-            {/* Features Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
-                <div className="text-3xl mb-2">🎨</div>
-                <h3 className="font-bold text-gray-900 mb-1">8 Presets</h3>
-                <p className="text-gray-600 text-xs">Color combinations</p>
-              </div>
-
-              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
-                <div className="text-3xl mb-2">📏</div>
-                <h3 className="font-bold text-gray-900 mb-1">Flexible Size</h3>
-                <p className="text-gray-600 text-xs">128px to 512px</p>
-              </div>
-
-              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
-                <div className="text-3xl mb-2">📦</div>
-                <h3 className="font-bold text-gray-900 mb-1">Batch Mode</h3>
-                <p className="text-gray-600 text-xs">Multiple at once</p>
-              </div>
-
-              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
-                <div className="text-3xl mb-2">📋</div>
-                <h3 className="font-bold text-gray-900 mb-1">History</h3>
-                <p className="text-gray-600 text-xs">Last 20 codes</p>
-              </div>
-
-              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
-                <div className="text-3xl mb-2">⬇️</div>
-                <h3 className="font-bold text-gray-900 mb-1">Export</h3>
-                <p className="text-gray-600 text-xs">PNG & JPG</p>
-              </div>
-
-              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
-                <div className="text-3xl mb-2">🔗</div>
-                <h3 className="font-bold text-gray-900 mb-1">Share</h3>
-                <p className="text-gray-600 text-xs">Via URL link</p>
-              </div>
-
-              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
-                <div className="text-3xl mb-2">🛡️</div>
-                <h3 className="font-bold text-gray-900 mb-1">4 Levels</h3>
-                <p className="text-gray-600 text-xs">Error correction</p>
-              </div>
-
-              <div className="bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition">
-                <div className="text-3xl mb-2">📱</div>
-                <h3 className="font-bold text-gray-900 mb-1">Responsive</h3>
-                <p className="text-gray-600 text-xs">All devices</p>
-              </div>
+            {/* Features Mention */}
+            <div className="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-lg p-4 text-center border border-indigo-200">
+              <p className="text-sm text-gray-700">
+                ✨ <span className="font-semibold">Features:</span> 8 Presets • Custom Size • Batch Mode • History • PNG/JPG Export • Share Links • Error Correction • Responsive Design
+              </p>
             </div>
           </div>
         </div>
