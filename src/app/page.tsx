@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import html2canvas from 'html2canvas';
+import { QR_PRESETS } from '@/lib/qr-utils';
 
 interface HistoryItem {
   id: string;
@@ -182,12 +183,20 @@ export default function Home() {
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-5xl sm:text-6xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-4">
-            QR Code Generator Pro
-          </h1>
-          <p className="text-xl text-gray-600">
+          <div className="flex justify-center items-center gap-4 mb-6">
+            <h1 className="text-5xl sm:text-6xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+              QR Code Generator Pro
+            </h1>
+          </div>
+          <p className="text-xl text-gray-600 mb-4">
             Create stunning, personalized QR codes with advanced features
           </p>
+          <a
+            href="/roadmap"
+            className="inline-block text-sm text-indigo-600 hover:text-indigo-700 font-medium underline"
+          >
+            View feature roadmap →
+          </a>
         </div>
 
         {/* Main Grid */}
@@ -238,6 +247,37 @@ export default function Home() {
 
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-4">🎨 Customization</h3>
+
+                    {/* Color Presets */}
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Quick Presets
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {QR_PRESETS.slice(0, 4).map((preset) => (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            onClick={() => {
+                              setBgColor(preset.bgColor);
+                              setFgColor(preset.fgColor);
+                            }}
+                            className="p-2 rounded-lg border-2 border-gray-200 hover:border-indigo-500 hover:bg-indigo-50 transition text-sm font-medium text-gray-700"
+                          >
+                            <div className="flex items-center gap-2 justify-center">
+                              <div
+                                className="w-4 h-4 rounded border"
+                                style={{
+                                  backgroundColor: preset.bgColor,
+                                  borderColor: preset.fgColor,
+                                }}
+                              />
+                              {preset.name}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
                     {/* Colors */}
                     <div className="grid grid-cols-2 gap-4 mb-4">
